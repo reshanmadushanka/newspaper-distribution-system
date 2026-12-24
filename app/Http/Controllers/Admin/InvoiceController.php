@@ -224,21 +224,17 @@ class InvoiceController extends Controller
             'date_to' => 'nullable|date|after_or_equal:date_from',
             'shop_id' => 'nullable|integer|exists:shops,id',
             'newspaper_id' => 'nullable|integer|exists:newspapers,id',
-            'show_profit' => 'nullable|boolean',
-            'invoice_type' => 'nullable|string|in:daily,monthly',
         ]);
 
         $dateFrom = $validated['date_from'] ?? $defaultDateFrom;
         $dateTo = $validated['date_to'] ?? $defaultDateTo;
         $shopId = $validated['shop_id'] ?? null;
         $newspaperId = $validated['newspaper_id'] ?? null;
-        $showProfit = $request->has('show_profit') ? $request->boolean('show_profit') : true;
-        $invoiceType = $validated['invoice_type'] ?? null;
 
         return Inertia::render('Admin/Reports/DailySales', [
-            'shopReport' => $this->invoiceService->getByShopReport($dateFrom, $dateTo, $shopId, $invoiceType, $newspaperId),
-            'newspaperReport' => $this->invoiceService->getByNewspaperReport($dateFrom, $dateTo, $newspaperId, $invoiceType, $shopId),
-            'invoiceReport' => $this->invoiceService->getInvoiceListReport($dateFrom, $dateTo, $shopId, $newspaperId, $invoiceType),
+            'shopReport' => $this->invoiceService->getByShopReport($dateFrom, $dateTo, $shopId, $newspaperId),
+            'newspaperReport' => $this->invoiceService->getByNewspaperReport($dateFrom, $dateTo, $newspaperId, $shopId),
+            'invoiceReport' => $this->invoiceService->getInvoiceListReport($dateFrom, $dateTo, $shopId, $newspaperId),
             'shops' => Shop::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'newspapers' => Newspaper::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'filters' => [
@@ -246,8 +242,6 @@ class InvoiceController extends Controller
                 'date_to' => $dateTo,
                 'shop_id' => $shopId,
                 'newspaper_id' => $newspaperId,
-                'show_profit' => $showProfit,
-                'invoice_type' => $invoiceType,
             ],
         ]);
     }
@@ -263,8 +257,6 @@ class InvoiceController extends Controller
             'date_to' => 'nullable|date|after_or_equal:date_from',
             'shop_id' => 'nullable|integer|exists:shops,id',
             'newspaper_id' => 'nullable|integer|exists:newspapers,id',
-            'show_profit' => 'nullable|boolean',
-            'invoice_type' => 'nullable|string|in:daily,monthly',
         ]);
 
         $reportType = $validated['report_type'] ?? 'by-shop';
@@ -272,13 +264,11 @@ class InvoiceController extends Controller
         $dateTo = $validated['date_to'] ?? $defaultDateTo;
         $shopId = $validated['shop_id'] ?? null;
         $newspaperId = $validated['newspaper_id'] ?? null;
-        $showProfit = $request->has('show_profit') ? $request->boolean('show_profit') : true;
-        $invoiceType = $validated['invoice_type'] ?? null;
 
         $report = match ($reportType) {
-            'by-newspaper' => $this->invoiceService->getByNewspaperReport($dateFrom, $dateTo, $newspaperId, $invoiceType, $shopId),
-            'by-invoice' => $this->invoiceService->getInvoiceListReport($dateFrom, $dateTo, $shopId, $newspaperId, $invoiceType),
-            default => $this->invoiceService->getByShopReport($dateFrom, $dateTo, $shopId, $invoiceType, $newspaperId),
+            'by-newspaper' => $this->invoiceService->getByNewspaperReport($dateFrom, $dateTo, $newspaperId, $shopId),
+            'by-invoice' => $this->invoiceService->getInvoiceListReport($dateFrom, $dateTo, $shopId, $newspaperId),
+            default => $this->invoiceService->getByShopReport($dateFrom, $dateTo, $shopId, $newspaperId),
         };
 
         $filters = [
@@ -290,7 +280,6 @@ class InvoiceController extends Controller
             'report' => $report,
             'reportType' => $reportType,
             'filters' => $filters,
-            'showProfit' => $showProfit,
         ]);
 
         return $pdf->download("daily-sales-{$reportType}-{$dateFrom}-to-{$dateTo}.pdf");
