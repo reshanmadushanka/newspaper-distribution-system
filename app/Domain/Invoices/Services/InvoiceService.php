@@ -280,39 +280,28 @@ class InvoiceService
         });
     }
 
-    public function getByShopReport(string $dateFrom, string $dateTo, ?int $shopId = null, ?string $invoiceType = null, ?int $newspaperId = null): array
+    public function getByShopReport(string $dateFrom, string $dateTo, ?int $shopId = null, ?int $newspaperId = null): array
     {
-        $cacheKey = self::CACHE_KEY_BY_SHOP . "{$dateFrom}_{$dateTo}_" . ($shopId ?? 'all') . '_' . ($invoiceType ?? 'all') . '_' . ($newspaperId ?? 'all');
+        $cacheKey = self::CACHE_KEY_BY_SHOP . "{$dateFrom}_{$dateTo}_" . ($shopId ?? 'all') . '_' . ($newspaperId ?? 'all');
 
-        return Cache::remember($cacheKey, self::RANGE_CACHE_TTL, function () use ($dateFrom, $dateTo, $shopId, $invoiceType, $newspaperId) {
-            $invoices = $this->invoiceRepository->getByShopReport($dateFrom, $dateTo, $shopId, $invoiceType, $newspaperId);
+        return Cache::remember($cacheKey, self::RANGE_CACHE_TTL, function () use ($dateFrom, $dateTo, $shopId, $newspaperId) {
+            $invoices = $this->invoiceRepository->getByShopReport($dateFrom, $dateTo, $shopId, $newspaperId);
 
             $totalRevenue = 0;
-            $totalCost = 0;
             $totalQuantity = 0;
 
-            $grouped = $invoices->groupBy('shop_id')->map(function ($shopInvoices) use (&$totalRevenue, &$totalCost, &$totalQuantity) {
+            $grouped = $invoices->groupBy('shop_id')->map(function ($shopInvoices) use ($newspaperId, &$totalRevenue, &$totalQuantity) {
                 $shop = $shopInvoices->first()->shop;
                 $sid = $shopInvoices->first()->shop_id;
                 $revenue = 0;
-                $cost = 0;
                 $quantity = 0;
 
                 foreach ($shopInvoices as $inv) {
-                    $revenue += (float) $inv->total_amount;
+                    $revenue += $this->reportInvoiceAmount($inv, $newspaperId);
                     $quantity += $inv->items->sum('quantity');
-                    foreach ($inv->items as $item) {
-                        $cost += $item->newspaper && $item->newspaper->cost_price
-                            ? (float) $item->quantity * (float) $item->newspaper->cost_price
-                            : 0;
-                    }
                 }
 
-                $profit = $revenue - $cost;
-                $margin = $revenue > 0 ? round(($profit / $revenue) * 100, 1) : 0;
-
                 $totalRevenue += $revenue;
-                $totalCost += $cost;
                 $totalQuantity += $quantity;
 
                 return [
@@ -321,14 +310,8 @@ class InvoiceService
                     'invoice_count' => $shopInvoices->count(),
                     'quantity' => $quantity,
                     'total_revenue' => $revenue,
-                    'total_cost' => $cost,
-                    'total_profit' => $profit,
-                    'profit_margin' => $margin,
                 ];
             })->values();
-
-            $totalProfit = $totalRevenue - $totalCost;
-            $profitMargin = $totalRevenue > 0 ? round(($totalProfit / $totalRevenue) * 100, 1) : 0;
 
             return [
                 'date_from' => $dateFrom,
@@ -336,9 +319,6 @@ class InvoiceService
                 'summary' => [
                     'total_invoices' => $invoices->count(),
                     'total_revenue' => $totalRevenue,
-                    'total_cost' => $totalCost,
-                    'total_profit' => $totalProfit,
-                    'profit_margin' => $profitMargin,
                     'total_quantity' => $totalQuantity,
                 ],
                 'by_shop' => $grouped->toArray(),
@@ -346,39 +326,30 @@ class InvoiceService
         });
     }
 
-    public function getByNewspaperReport(string $dateFrom, string $dateTo, ?int $newspaperId = null, ?string $invoiceType = null, ?int $shopId = null): array
+    public function getByNewspaperReport(string $dateFrom, string $dateTo, ?int $newspaperId = null, ?int $shopId = null): array
     {
-        $cacheKey = self::CACHE_KEY_BY_NEWSPAPER . "{$dateFrom}_{$dateTo}_" . ($newspaperId ?? 'all') . '_' . ($shopId ?? 'all') . '_' . ($invoiceType ?? 'all');
+        $cacheKey = self::CACHE_KEY_BY_NEWSPAPER . "{$dateFrom}_{$dateTo}_" . ($newspaperId ?? 'all') . '_' . ($shopId ?? 'all');
 
-        return Cache::remember($cacheKey, self::RANGE_CACHE_TTL, function () use ($dateFrom, $dateTo, $newspaperId, $invoiceType, $shopId) {
-            $items = $this->invoiceRepository->getByNewspaperReport($dateFrom, $dateTo, $newspaperId, $shopId, $invoiceType);
+        return Cache::remember($cacheKey, self::RANGE_CACHE_TTL, function () use ($dateFrom, $dateTo, $newspaperId, $shopId) {
+            $items = $this->invoiceRepository->getByNewspaperReport($dateFrom, $dateTo, $newspaperId, $shopId);
 
             $totalRevenue = 0;
-            $totalCost = 0;
             $totalQuantity = 0;
 
-            $grouped = $items->groupBy('newspaper_id')->map(function ($newspaperItems) use (&$totalRevenue, &$totalCost, &$totalQuantity) {
+            $grouped = $items->groupBy('newspaper_id')->map(function ($newspaperItems) use (&$totalRevenue, &$totalQuantity) {
                 $newspaper = $newspaperItems->first()->newspaper;
                 $revenue = 0;
-                $cost = 0;
                 $quantity = 0;
                 $invoiceIds = [];
 
                 foreach ($newspaperItems as $item) {
                     $qty = (int) $item->quantity;
                     $revenue += (float) $item->total_price;
-                    $cost += $item->newspaper && $item->newspaper->cost_price
-                        ? (float) $qty * (float) $item->newspaper->cost_price
-                        : 0;
                     $quantity += $qty;
                     $invoiceIds[$item->invoice_id] = true;
                 }
 
-                $profit = $revenue - $cost;
-                $margin = $revenue > 0 ? round(($profit / $revenue) * 100, 1) : 0;
-
                 $totalRevenue += $revenue;
-                $totalCost += $cost;
                 $totalQuantity += $quantity;
 
                 return [
@@ -386,15 +357,9 @@ class InvoiceService
                     'newspaper_name' => $newspaper?->name ?? 'Deleted newspaper',
                     'quantity' => $quantity,
                     'total_revenue' => $revenue,
-                    'total_cost' => $cost,
-                    'total_profit' => $profit,
-                    'profit_margin' => $margin,
                     'invoice_count' => count($invoiceIds),
                 ];
             })->sortBy('newspaper_name', SORT_NATURAL | SORT_FLAG_CASE)->values();
-
-            $totalProfit = $totalRevenue - $totalCost;
-            $profitMargin = $totalRevenue > 0 ? round(($totalProfit / $totalRevenue) * 100, 1) : 0;
 
             return [
                 'date_from' => $dateFrom,
@@ -402,9 +367,6 @@ class InvoiceService
                 'summary' => [
                     'total_quantity' => $totalQuantity,
                     'total_revenue' => $totalRevenue,
-                    'total_cost' => $totalCost,
-                    'total_profit' => $totalProfit,
-                    'profit_margin' => $profitMargin,
                     'total_newspapers' => $grouped->count(),
                 ],
                 'by_newspaper' => $grouped->toArray(),
@@ -416,21 +378,19 @@ class InvoiceService
         string $dateFrom,
         string $dateTo,
         ?int $shopId = null,
-        ?int $newspaperId = null,
-        ?string $invoiceType = null
+        ?int $newspaperId = null
     ): array
     {
-        $cacheKey = self::CACHE_KEY_INVOICE_LIST . "{$dateFrom}_{$dateTo}_" . ($shopId ?? 'all') . '_' . ($newspaperId ?? 'all') . '_' . ($invoiceType ?? 'all');
+        $cacheKey = self::CACHE_KEY_INVOICE_LIST . "{$dateFrom}_{$dateTo}_" . ($shopId ?? 'all') . '_' . ($newspaperId ?? 'all');
 
-        return Cache::remember($cacheKey, self::RANGE_CACHE_TTL, function () use ($dateFrom, $dateTo, $shopId, $newspaperId, $invoiceType) {
-            $invoices = $this->invoiceRepository->getInvoiceList($dateFrom, $dateTo, $shopId, $newspaperId, $invoiceType);
+        return Cache::remember($cacheKey, self::RANGE_CACHE_TTL, function () use ($dateFrom, $dateTo, $shopId, $newspaperId) {
+            $invoices = $this->invoiceRepository->getInvoiceList($dateFrom, $dateTo, $shopId, $newspaperId);
 
             $totalAmount = 0;
             $totalQuantity = 0;
 
-            $invoiceList = $invoices->map(function ($inv) use (&$totalAmount, &$totalQuantity) {
-                $amount = (float) $inv->total_amount;
-                $profit = round($amount * 0.12, 2);
+            $invoiceList = $invoices->map(function ($inv) use ($newspaperId, &$totalAmount, &$totalQuantity) {
+                $amount = $this->reportInvoiceAmount($inv, $newspaperId);
                 $quantity = (int) $inv->items->sum('quantity');
                 $totalAmount += $amount;
                 $totalQuantity += $quantity;
@@ -442,11 +402,8 @@ class InvoiceService
                     'status' => $inv->status,
                     'items_count' => $quantity,
                     'total_amount' => $amount,
-                    'profit' => $profit,
                 ];
             });
-
-            $totalProfit = round($totalAmount * 0.12, 2);
 
             return [
                 'date_from' => $dateFrom,
@@ -455,11 +412,21 @@ class InvoiceService
                     'total_invoices' => $invoices->count(),
                     'total_quantity' => $totalQuantity,
                     'total_revenue' => $totalAmount,
-                    'total_profit' => $totalProfit,
                 ],
                 'invoices' => $invoiceList->toArray(),
             ];
         });
+    }
+
+    /**
+     * With a newspaper filter, only that newspaper's items are loaded on the invoice,
+     * so the amount must come from them rather than from the whole invoice total.
+     */
+    private function reportInvoiceAmount(Invoice $invoice, ?int $newspaperId): float
+    {
+        return $newspaperId
+            ? (float) $invoice->items->sum('total_price')
+            : (float) $invoice->total_amount;
     }
 
     private function clearDailyReportCache(string $date): void

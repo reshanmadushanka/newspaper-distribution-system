@@ -11,7 +11,6 @@
         $title = $titles[$reportType] ?? 'Sales Report';
         $dateFrom = \Carbon\Carbon::parse($report['date_from'])->format('M d, Y');
         $dateTo = \Carbon\Carbon::parse($report['date_to'])->format('M d, Y');
-        $showProfit = $showProfit ?? true;
     @endphp
     <title>{{ $title }} - {{ $dateFrom }} to {{ $dateTo }}</title>
     <style>
@@ -153,42 +152,31 @@
         }
 
         .invoice-report-table th:nth-child(1),
-        .invoice-report-table td:nth-child(1) { width: 8%; }
+        .invoice-report-table td:nth-child(1) { width: 10%; }
         .invoice-report-table th:nth-child(2),
-        .invoice-report-table td:nth-child(2) { width: 12%; }
+        .invoice-report-table td:nth-child(2) { width: 14%; }
         .invoice-report-table th:nth-child(3),
-        .invoice-report-table td:nth-child(3) { width: 30%; }
+        .invoice-report-table td:nth-child(3) { width: 38%; }
         .invoice-report-table th:nth-child(4),
-        .invoice-report-table td:nth-child(4) { width: 10%; }
+        .invoice-report-table td:nth-child(4) { width: 12%; }
         .invoice-report-table th:nth-child(5),
-        .invoice-report-table td:nth-child(5) { width: 7%; }
+        .invoice-report-table td:nth-child(5) { width: 8%; }
         .invoice-report-table th:nth-child(6),
-        .invoice-report-table td:nth-child(6),
-        .invoice-report-table th:nth-child(7),
-        .invoice-report-table td:nth-child(7) { width: 16.5%; }
+        .invoice-report-table td:nth-child(6) { width: 18%; }
 
         .breakdown-table th:nth-child(1),
-        .breakdown-table td:nth-child(1) { width: 34%; }
+        .breakdown-table td:nth-child(1) { width: 50%; }
         .breakdown-table th:nth-child(2),
-        .breakdown-table td:nth-child(2),
+        .breakdown-table td:nth-child(2) { width: 14%; }
         .breakdown-table th:nth-child(3),
-        .breakdown-table td:nth-child(3) { width: 8%; }
+        .breakdown-table td:nth-child(3) { width: 14%; }
         .breakdown-table th:nth-child(4),
-        .breakdown-table td:nth-child(4),
-        .breakdown-table th:nth-child(5),
-        .breakdown-table td:nth-child(5),
-        .breakdown-table th:nth-child(6),
-        .breakdown-table td:nth-child(6) { width: 14%; }
-        .breakdown-table th:nth-child(7),
-        .breakdown-table td:nth-child(7) { width: 8%; }
+        .breakdown-table td:nth-child(4) { width: 22%; }
 
         .tr-even { background: var(--gray-50); }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
         .font-bold { font-weight: 700; }
-        .val-positive { color: var(--success); }
-        .val-negative { color: var(--danger); }
-        .val-primary { color: var(--accent); }
 
         .badge {
             display: inline-block;
@@ -264,12 +252,6 @@
                 <div class="label">Total Bill</div>
                 <div class="value">Rs. {{ number_format((float) $report['summary']['total_revenue'], 2) }}</div>
             </div>
-            @if($showProfit)
-            <div class="summary-item">
-                <div class="label">Total Profit 12%</div>
-                <div class="value val-primary">Rs. {{ number_format((float) $report['summary']['total_profit'], 2) }}</div>
-            </div>
-            @endif
         </div>
 
         <div class="section-title">Invoices</div>
@@ -282,9 +264,6 @@
                     <th>Status</th>
                     <th class="text-center">Qty</th>
                     <th class="text-right">Amount</th>
-                    @if($showProfit)
-                        <th class="text-right">Profit 12%</th>
-                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -296,12 +275,9 @@
                         <td><span class="badge badge-{{ $inv['status'] }}">{{ $inv['status'] }}</span></td>
                         <td class="text-center">{{ $inv['items_count'] }}</td>
                         <td class="text-right">Rs. {{ number_format((float) $inv['total_amount'], 2) }}</td>
-                        @if($showProfit)
-                            <td class="text-right font-bold val-primary">Rs. {{ number_format((float) $inv['profit'], 2) }}</td>
-                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $showProfit ? 7 : 6 }}" class="empty">No invoices found for this selected report.</td></tr>
+                    <tr><td colspan="6" class="empty">No invoices found for this selected report.</td></tr>
                 @endforelse
             </tbody>
             @if(count($report['invoices']) > 0)
@@ -313,9 +289,6 @@
                         <td colspan="4">Total</td>
                         <td class="text-center">{{ $invoiceTotalQuantity }}</td>
                         <td class="text-right">Rs. {{ number_format((float) $report['summary']['total_revenue'], 2) }}</td>
-                        @if($showProfit)
-                            <td class="text-right">Rs. {{ number_format((float) $report['summary']['total_profit'], 2) }}</td>
-                        @endif
                     </tr>
                 </tfoot>
             @endif
@@ -334,14 +307,6 @@
                 <div class="label">Revenue</div>
                 <div class="value">Rs. {{ number_format((float) $report['summary']['total_revenue'], 2) }}</div>
             </div>
-            @if($showProfit)
-            <div class="summary-item">
-                <div class="label">Profit</div>
-                <div class="value {{ $report['summary']['total_profit'] >= 0 ? 'val-positive' : 'val-negative' }}">
-                    Rs. {{ number_format((float) $report['summary']['total_profit'], 2) }}
-                </div>
-            </div>
-            @endif
         </div>
 
         <div class="section-title">Breakdown by Newspaper</div>
@@ -352,11 +317,6 @@
                     <th class="text-center">Invoices</th>
                     <th class="text-center">Qty</th>
                     <th class="text-right">Revenue</th>
-                    <th class="text-right">Cost</th>
-                    @if($showProfit)
-                        <th class="text-right">Profit</th>
-                        <th class="text-right">Margin</th>
-                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -366,16 +326,9 @@
                         <td class="text-center">{{ $newspaper['invoice_count'] }}</td>
                         <td class="text-center">{{ $newspaper['quantity'] }}</td>
                         <td class="text-right">Rs. {{ number_format((float) $newspaper['total_revenue'], 2) }}</td>
-                        <td class="text-right val-negative">Rs. {{ number_format((float) $newspaper['total_cost'], 2) }}</td>
-                        @if($showProfit)
-                            <td class="text-right font-bold {{ $newspaper['total_profit'] >= 0 ? 'val-positive' : 'val-negative' }}">
-                                Rs. {{ number_format((float) $newspaper['total_profit'], 2) }}
-                            </td>
-                            <td class="text-right">{{ $newspaper['profit_margin'] }}%</td>
-                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $showProfit ? 7 : 5 }}" class="empty">No newspapers found for this selected report.</td></tr>
+                    <tr><td colspan="4" class="empty">No newspapers found for this selected report.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -393,14 +346,6 @@
                 <div class="label">Revenue</div>
                 <div class="value">Rs. {{ number_format((float) $report['summary']['total_revenue'], 2) }}</div>
             </div>
-            @if($showProfit)
-            <div class="summary-item">
-                <div class="label">Profit</div>
-                <div class="value {{ $report['summary']['total_profit'] >= 0 ? 'val-positive' : 'val-negative' }}">
-                    Rs. {{ number_format((float) $report['summary']['total_profit'], 2) }}
-                </div>
-            </div>
-            @endif
         </div>
 
         <div class="section-title">Breakdown by Shop</div>
@@ -411,11 +356,6 @@
                     <th class="text-center">Invoices</th>
                     <th class="text-center">Qty</th>
                     <th class="text-right">Revenue</th>
-                    <th class="text-right">Cost</th>
-                    @if($showProfit)
-                        <th class="text-right">Profit</th>
-                        <th class="text-right">Margin</th>
-                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -425,16 +365,9 @@
                         <td class="text-center">{{ $shop['invoice_count'] }}</td>
                         <td class="text-center">{{ $shop['quantity'] }}</td>
                         <td class="text-right">Rs. {{ number_format((float) $shop['total_revenue'], 2) }}</td>
-                        <td class="text-right val-negative">Rs. {{ number_format((float) $shop['total_cost'], 2) }}</td>
-                        @if($showProfit)
-                            <td class="text-right font-bold {{ $shop['total_profit'] >= 0 ? 'val-positive' : 'val-negative' }}">
-                                Rs. {{ number_format((float) $shop['total_profit'], 2) }}
-                            </td>
-                            <td class="text-right">{{ $shop['profit_margin'] }}%</td>
-                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $showProfit ? 7 : 5 }}" class="empty">No shops found for this selected report.</td></tr>
+                    <tr><td colspan="4" class="empty">No shops found for this selected report.</td></tr>
                 @endforelse
             </tbody>
             @if(count($report['by_shop']) > 0)
@@ -444,11 +377,6 @@
                         <td class="text-center">{{ $report['summary']['total_invoices'] }}</td>
                         <td class="text-center">{{ $report['summary']['total_quantity'] }}</td>
                         <td class="text-right">Rs. {{ number_format((float) $report['summary']['total_revenue'], 2) }}</td>
-                        <td class="text-right">Rs. {{ number_format((float) $report['summary']['total_cost'], 2) }}</td>
-                        @if($showProfit)
-                            <td class="text-right">Rs. {{ number_format((float) $report['summary']['total_profit'], 2) }}</td>
-                            <td class="text-right">{{ $report['summary']['profit_margin'] }}%</td>
-                        @endif
                     </tr>
                 </tfoot>
             @endif
